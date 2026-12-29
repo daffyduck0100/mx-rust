@@ -2,7 +2,7 @@
 
 [English](README.md) | [العربية](README.ar.md) | [Русский](README.ru.md) | [فارسی](README.fa.md)
 
-An MX Player-like Android video and music player with a **Rust core**.
+An MX Player-like Android video and music player with a **Rust core** — library grouping/sorting/search, theme generation, playback math (seek/zoom/speed/aspect), subtitle parsing/cleaning, codec/container naming, thumbnail demux + YUV conversion and i18n logic all run in Rust; Java is only the Android UI + Media3/MediaCodec glue.
 
 MX Rust recreates the familiar MX Player experience — folder browsing, gesture
 controls, subtitle tools and decoder modes — while moving the logic core to

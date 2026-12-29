@@ -189,7 +189,9 @@ public class MainActivity extends Activity {
     }
 
     static String normPath(String path) {
-        return path == null ? "" : path.replaceAll("/+", "/");
+        if (path == null) return "";
+        if (RustCore.isLoaded()) { try { return RustCore.normPath(path); } catch (Throwable ignored) {} }
+        return path.replaceAll("/+", "/");
     }
 
     /** MediaStore DATE_MODIFIED is in SECONDS; normalize to ms for display.
@@ -723,11 +725,18 @@ public class MainActivity extends Activity {
     }
 
     private String formatSize(long bytes) {
-        if (bytes < 1024) return faDigits(bytes) + I18n.t(" بایت", " bytes", " байт", " بايت");
-        if (bytes < 1024 * 1024) return faDigits(Math.round(bytes / 1024.0)) + I18n.t(" کیلوبایت", " KB", " КБ", " كيلوبايت");
-        if (bytes < 1024L * 1024 * 1024)
-            return faDigits(String.format(Locale.US, "%.1f", bytes / 1048576.0)) + I18n.t(" مگابایت", " MB", " МБ", " ميغابايت");
-        return faDigits(String.format(Locale.US, "%.2f", bytes / 1073741824.0)) + I18n.t(" گیگابایت", " GB", " ГБ", " غيغابايت");
+        String[] units = {I18n.t(" بایت", " bytes", " байт", " بايت"),
+                I18n.t(" کیلوبایت", " KB", " КБ", " كيلوبايت"),
+                I18n.t(" مگابایت", " MB", " МБ", " ميغابايت"),
+                I18n.t(" گیگابایت", " GB", " ГБ", " غيغابايت"),
+                I18n.t(" ترابایت", " TB", " ТБ", " تيرابايت")};
+        if (RustCore.isLoaded()) {
+            try {
+                String[] parts = RustCore.formatSizeParts(bytes).split("	");
+                return faDigits(parts[0]) + units[Integer.parseInt(parts[1])];
+            } catch (Throwable ignored) {}
+        }
+        return faDigits(bytes) + units[0];
     }
 
     private void showInfo() {
@@ -1350,73 +1359,21 @@ public class MainActivity extends Activity {
                 .apply();
     }
 
-    private int hsv(float h, float s, float v) {
-        return Color.HSVToColor(new float[]{((h % 360) + 360) % 360, s, v});
-    }
-
-    private double luminance(int color) {
-        double r = Color.red(color) / 255.0, g = Color.green(color) / 255.0,
-                b = Color.blue(color) / 255.0;
-        r = r <= 0.03928 ? r / 12.92 : Math.pow((r + 0.055) / 1.055, 2.4);
-        g = g <= 0.03928 ? g / 12.92 : Math.pow((g + 0.055) / 1.055, 2.4);
-        b = b <= 0.03928 ? b / 12.92 : Math.pow((b + 0.055) / 1.055, 2.4);
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    }
-
-    private double contrast(int a, int b) {
-        double la = luminance(a), lb = luminance(b);
-        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-    }
-
-    /** Guarantee readable text on the random background. */
+    /** Guarantee readable text (Rust logic). */
     private int readable(int fg, int bg, double minRatio) {
-        if (contrast(fg, bg) >= minRatio) return fg;
-        return contrast(Color.WHITE, bg) >= contrast(Color.BLACK, bg)
-                ? Color.WHITE : Color.BLACK;
-    }
-
-    private int blend(int a, int b, float t) {
-        return Color.rgb(
-                Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * t),
-                Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * t),
-                Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t));
+        if (RustCore.isLoaded()) { try { return RustCore.readableArgb(fg, bg, minRatio); } catch (Throwable ignored) {} }
+        return fg;
     }
 
     private void randomizeTheme() {
-        float hue = themeRandom.nextFloat() * 360f;
-        boolean light = themeRandom.nextFloat() < 0.25f; // sometimes a light skin
-        if (light) {
-            themeBg = hsv(hue, 0.08f + themeRandom.nextFloat() * 0.27f,
-                    0.82f + themeRandom.nextFloat() * 0.13f);
-            themeBar = hsv(hue + 20, 0.18f + themeRandom.nextFloat() * 0.3f, 0.72f);
-            themeText = hsv(hue + 180, 0.35f + themeRandom.nextFloat() * 0.4f,
-                    0.08f + themeRandom.nextFloat() * 0.17f);
-            themeSub = hsv(hue + 180, 0.3f, 0.35f + themeRandom.nextFloat() * 0.15f);
-        } else {
-            themeBg = hsv(hue, 0.25f + themeRandom.nextFloat() * 0.5f,
-                    0.06f + themeRandom.nextFloat() * 0.16f);
-            themeBar = hsv(hue + 15, 0.3f + themeRandom.nextFloat() * 0.4f,
-                    0.16f + themeRandom.nextFloat() * 0.14f);
-            themeText = hsv(hue + 150 + themeRandom.nextFloat() * 60,
-                    themeRandom.nextFloat() * 0.35f, 0.88f + themeRandom.nextFloat() * 0.12f);
-            themeSub = hsv(hue + 150, 0.2f + themeRandom.nextFloat() * 0.3f,
-                    0.55f + themeRandom.nextFloat() * 0.2f);
+        if (RustCore.isLoaded()) {
+            try {
+                int[] t = RustCore.randomTheme(themeRandom.nextLong());
+                themeBg = t[0]; themeBar = t[1]; themeText = t[2]; themeSub = t[3];
+                themeAccent = t[4]; themeFolder = t[5]; themeFolderTab = t[6]; themeSelected = t[7];
+                saveTheme(); applyTheme(); return;
+            } catch (Throwable ignored) {}
         }
-        themeAccent = hsv(hue + 120 + themeRandom.nextFloat() * 120,
-                0.65f + themeRandom.nextFloat() * 0.35f,
-                light ? 0.55f + themeRandom.nextFloat() * 0.25f
-                        : 0.75f + themeRandom.nextFloat() * 0.25f);
-        float folderHue = hue + 40 + themeRandom.nextFloat() * 160;
-        themeFolder = hsv(folderHue, 0.45f + themeRandom.nextFloat() * 0.4f,
-                0.65f + themeRandom.nextFloat() * 0.3f);
-        float[] f = new float[3];
-        Color.colorToHSV(themeFolder, f);
-        themeFolderTab = hsv(f[0], Math.min(1f, f[1] + 0.08f), f[2] * 0.82f);
-        themeSelected = blend(themeBg, themeAccent, 0.35f);
-        themeText = readable(themeText, themeBg, 4.5);
-        themeSub = readable(themeSub, themeBg, 3.0);
-        saveTheme();
-        applyTheme();
     }
 
     private void applyTheme() {
@@ -1546,9 +1503,9 @@ public class MainActivity extends Activity {
             queryMedia(map, false);
             queryMedia(map, true);
             List<Folder> all = new ArrayList<>(map.values());
-            Collections.sort(all, (a, b) -> a.name.compareToIgnoreCase(b.name));
+            Collections.sort(all, (a, b) -> RustCore.compareNamesSafe(a.name, b.name));
             for (Folder f : all)
-                Collections.sort(f.items, (a, b) -> a.title.compareToIgnoreCase(b.title));
+                Collections.sort(f.items, (a, b) -> RustCore.compareNamesSafe(a.title, b.title));
             runOnUiThread(() -> {
                 folders.clear();
                 folders.addAll(all);
@@ -1592,7 +1549,10 @@ public class MainActivity extends Activity {
                 String folderName = c.getString(6);
                 if (folderName == null && folderPath != null) folderName = new File(folderPath).getName();
                 if (folderName == null) folderName = audio ? I18n.t("موزیک", "music", "музыка", "موسيقى") : I18n.t("ویدیو", "video", "видео", "فيديو");
-                String key = (folderPath != null ? folderPath : folderName);
+                String key = folderPath != null ? folderPath : folderName;
+                if (RustCore.isLoaded() && path != null) {
+                    try { key = RustCore.folderGroupKey(path, folderName); } catch (Throwable ignored) {}
+                }
                 Folder f = map.get(key);
                 if (f == null) {
                     f = new Folder();
@@ -1939,23 +1899,8 @@ public class MainActivity extends Activity {
     /** Candidate frame times (us): early enough to avoid black intros,
      *  never past the end of short clips. */
     private static long[] thumbTimesUs(long durationMs) {
-        java.util.LinkedHashSet<Long> out = new java.util.LinkedHashSet<>();
-        if (durationMs > 0) {
-            long durUs = durationMs * 1000L;
-            long[] candMs = {
-                    Math.min(2500, Math.max(500, durationMs / 10)),
-                    1000, 5000, durationMs / 10, durationMs / 4, 0};
-            for (long ms : candMs) {
-                long us = Math.min(ms * 1000L, Math.max(0, durUs - 100_000L));
-                out.add(us);
-            }
-        } else {
-            out.add(1_000_000L); out.add(5_000_000L); out.add(0L);
-        }
-        long[] r = new long[out.size()];
-        int i = 0;
-        for (Long v : out) r[i++] = v;
-        return r;
+        if (RustCore.isLoaded()) { try { return RustCore.thumbTimesUs(durationMs); } catch (Throwable ignored) {} }
+        return new long[]{1_000_000L, 5_000_000L, 0L};
     }
 
     /** True if the frame is (nearly) all black, e.g. a fade-in intro. */
@@ -1975,15 +1920,8 @@ public class MainActivity extends Activity {
     }
 
     private static String thumbFileName(String key) {
-        try {
-            byte[] d = MessageDigest.getInstance("SHA-256")
-                    .digest(key.getBytes("UTF-8"));
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < 16; i++) sb.append(String.format("%02x", d[i]));
-            return sb.toString() + ".jpg";
-        } catch (Throwable t) {
-            return Integer.toHexString(key.hashCode()) + ".jpg";
-        }
+        if (RustCore.isLoaded()) { try { return RustCore.thumbFileName(key); } catch (Throwable ignored) {} }
+        return Integer.toHexString(key.hashCode()) + ".jpg";
     }
 
     private Bitmap loadThumbBitmap(PlaylistHolder.Item it, String key, boolean expensive) {

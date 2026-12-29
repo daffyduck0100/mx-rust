@@ -3,6 +3,7 @@
 //! Pure Rust, no Android dependencies except the thin JNI layer at the bottom.
 
 pub mod thumb;
+pub mod logic;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cue {
@@ -354,6 +355,103 @@ pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_thumbDiag(
     env.new_string(thumb::last_diag()).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
 
+
+// ---- logic JNI (v1.5.0: library/theme/playback/info logic in Rust) ----
+macro_rules! jstr { ($env:expr, $v:expr) => {
+    $env.new_string($v).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut()) } }
+
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_codecFriendly(
+    mut env: JNIEnv, _c: JClass, mime: JString, codecs: JString) -> jstring {
+    let (m, c) = (to_string(&mut env, &mime), to_string(&mut env, &codecs));
+    jstr!(env, logic::codec_friendly(&m, &c)) }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_containerName(
+    mut env: JNIEnv, _c: JClass, p: JString) -> jstring {
+    let p = to_string(&mut env, &p); jstr!(env, logic::container_name(&p)) }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_mediaKind(
+    mut env: JNIEnv, _c: JClass, mime: JString) -> jint {
+    let m = to_string(&mut env, &mime); logic::media_kind(&m) }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_cleanSubtitle(
+    mut env: JNIEnv, _c: JClass, t: JString) -> jstring {
+    let t = to_string(&mut env, &t); jstr!(env, logic::clean_subtitle(&t)) }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_digitsForLang(
+    mut env: JNIEnv, _c: JClass, s: JString, lang: jint) -> jstring {
+    let s = to_string(&mut env, &s); jstr!(env, logic::digits_for_lang(&s, lang)) }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_pickLang(
+    mut env: JNIEnv, _c: JClass, lang: jint, fa: JString, en: JString, ru: JString, ar: JString) -> jstring {
+    let (fa, en, ru, ar) = (to_string(&mut env,&fa), to_string(&mut env,&en), to_string(&mut env,&ru), to_string(&mut env,&ar));
+    jstr!(env, logic::pick_lang(lang, &fa, &en, &ru, &ar)) }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_isRtlLang(
+    _e: JNIEnv, _c: JClass, lang: jint) -> jint { if logic::is_rtl(lang) {1} else {0} }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_normPath(
+    mut env: JNIEnv, _c: JClass, p: JString) -> jstring {
+    let p = to_string(&mut env, &p); jstr!(env, logic::norm_path(&p)) }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_formatSizeParts(
+    mut env: JNIEnv, _c: JClass, bytes: jlong) -> jstring {
+    let (v, u) = logic::format_size_parts(bytes.max(0) as u64);
+    jstr!(env, format!("{v}\t{u}")) }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_randomTheme(
+    mut env: JNIEnv, _c: JClass, seed: jlong) -> jni::sys::jintArray {
+    let t = logic::random_theme(seed as u64);
+    match env.new_int_array(8) { Ok(a) => { let _ = env.set_int_array_region(&a, 0, &t); a.into_raw() }
+        Err(_) => std::ptr::null_mut() } }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_readableArgb(
+    _e: JNIEnv, _c: JClass, fg: jint, bg: jint, ratio: jdouble) -> jint {
+    logic::readable_argb(fg, bg, ratio) }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_thumbTimesUs(
+    mut env: JNIEnv, _c: JClass, dur: jlong) -> jni::sys::jlongArray {
+    let v = logic::thumb_times_us(dur);
+    match env.new_long_array(v.len() as i32) { Ok(a) => { let _ = env.set_long_array_region(&a, 0, &v); a.into_raw() }
+        Err(_) => std::ptr::null_mut() } }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_thumbFileName(
+    mut env: JNIEnv, _c: JClass, k: JString) -> jstring {
+    let k = to_string(&mut env, &k); jstr!(env, logic::thumb_file_name(&k)) }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_clampSpeed(
+    _e: JNIEnv, _c: JClass, v: jni::sys::jfloat) -> jni::sys::jfloat { logic::clamp_speed(v) }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_clampZoom(
+    _e: JNIEnv, _c: JClass, v: jni::sys::jfloat) -> jni::sys::jfloat { logic::clamp_zoom(v) }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_seekTarget(
+    _e: JNIEnv, _c: JClass, start: jlong, dx: jni::sys::jfloat, w: jni::sys::jfloat, dur: jlong) -> jlong {
+    logic::seek_target(start, dx, w, dur) }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_levelFromDrag(
+    _e: JNIEnv, _c: JClass, start: jni::sys::jfloat, dy: jni::sys::jfloat, h: jni::sys::jfloat) -> jni::sys::jfloat {
+    logic::level_from_drag(start, dy, h) }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_aspectSize(
+    mut env: JNIEnv, _c: JClass, sw: jint, sh: jint, vw: jint, vh: jint, mode: jint, zoom: jni::sys::jfloat) -> jni::sys::jintArray {
+    let (w, h) = logic::aspect_size(sw, sh, vw, vh, mode, zoom);
+    match env.new_int_array(2) { Ok(a) => { let _ = env.set_int_array_region(&a, 0, &[w, h]); a.into_raw() }
+        Err(_) => std::ptr::null_mut() } }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_compareNames(
+    mut env: JNIEnv, _c: JClass, a: JString, b: JString) -> jint {
+    let (a, b) = (to_string(&mut env,&a), to_string(&mut env,&b)); logic::compare_names(&a, &b) }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_classifyExtension(
+    mut env: JNIEnv, _c: JClass, n: JString) -> jint {
+    let n = to_string(&mut env, &n); logic::classify_extension(&n) }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_resumeShouldOffer(
+    _e: JNIEnv, _c: JClass, pos: jlong, dur: jlong) -> jint {
+    if logic::resume_should_offer(pos, dur) {1} else {0} }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_progressPermille(
+    _e: JNIEnv, _c: JClass, pos: jlong, dur: jlong) -> jint { logic::progress_permille(pos, dur) }
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_folderGroupKey(
+    mut env: JNIEnv, _c: JClass, p: JString, f: JString) -> jstring {
+    let (p, f) = (to_string(&mut env,&p), to_string(&mut env,&f));
+    jstr!(env, logic::folder_group_key(&p, &f)) }
+
+#[no_mangle] pub extern "system" fn Java_com_duffyduck_mxrust_RustCore_yuv420ToArgb(
+    mut env: JNIEnv, _c: JClass,
+    y: jni::objects::JByteArray, y_rs: jint, y_ps: jint,
+    u: jni::objects::JByteArray, u_rs: jint, u_ps: jint,
+    v: jni::objects::JByteArray, v_rs: jint, v_ps: jint,
+    crop_l: jint, crop_t: jint, w: jint, h: jint, sample_bytes: jint,
+) -> jni::sys::jintArray {
+    let yb = env.convert_byte_array(&y).unwrap_or_default();
+    let ub = env.convert_byte_array(&u).unwrap_or_default();
+    let vb = env.convert_byte_array(&v).unwrap_or_default();
+    let out = logic::yuv420_to_argb(&yb, y_rs, y_ps, &ub, u_rs, u_ps, &vb, v_rs, v_ps,
+        crop_l, crop_t, w, h, sample_bytes);
+    match env.new_int_array(out.len() as i32) {
+        Ok(a) => { let _ = env.set_int_array_region(&a, 0, &out); a.into_raw() }
+        Err(_) => std::ptr::null_mut() }
+}
 
 #[cfg(test)]
 mod tests {

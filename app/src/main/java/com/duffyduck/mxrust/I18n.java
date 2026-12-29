@@ -27,6 +27,7 @@ public final class I18n {
     }
 
     public static boolean isRtl() {
+        if (RustCore.isLoaded()) { try { return RustCore.isRtlLang(lang) == 1; } catch (Throwable ignored) {} }
         return lang == FA || lang == AR;
     }
 
@@ -34,26 +35,16 @@ public final class I18n {
         return isRtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR;
     }
 
-    /** Pick the string for the current language. */
+    /** Pick the string for the current language (Rust logic). */
     public static String t(String fa, String en, String ru, String ar) {
-        switch (lang) {
-            case FA: return fa;
-            case RU: return ru;
-            case AR: return ar;
-            default: return en;
-        }
+        if (RustCore.isLoaded()) { try { return RustCore.pickLang(lang, fa, en, ru, ar); } catch (Throwable ignored) {} }
+        switch (lang) { case FA: return fa; case RU: return ru; case AR: return ar; default: return en; }
     }
 
-    /** Digits in the current language's script (Persian/Arabic-Indic/Latin). */
+    /** Digits in the current language's script (Rust logic). */
     public static String digits(Object o) {
         String s = String.valueOf(o);
-        if (lang != FA && lang != AR) return s;
-        char zero = lang == FA ? '۰' : '٠';
-        StringBuilder b = new StringBuilder();
-        for (char c : s.toCharArray()) {
-            if (c >= '0' && c <= '9') b.append((char) (zero + (c - '0')));
-            else b.append(c);
-        }
-        return b.toString();
+        if (RustCore.isLoaded()) { try { return RustCore.digitsForLang(s, lang); } catch (Throwable ignored) {} }
+        return s;
     }
 }

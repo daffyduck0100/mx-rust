@@ -1310,7 +1310,10 @@ public class PlayerActivity extends Activity implements PlaybackHolder.Controlle
         boolean showResumeBar = false;
         if (resumePos < 0) {
             resumePos = loadResume(current);
-            if (resumePos > 10000) showResumeBar = true;
+            boolean offer = RustCore.isLoaded()
+                    ? RustCore.resumeShouldOffer(resumePos, current.durationMs) == 1
+                    : resumePos > 10000;
+            if (offer) showResumeBar = true;
             else resumePos = 0;
         }
 
@@ -1505,21 +1508,13 @@ public class PlayerActivity extends Activity implements PlaybackHolder.Controlle
     private void layoutSurface() {
         int sw = root.getWidth(), sh = root.getHeight();
         if (sw == 0 || sh == 0) { root.post(this::layoutSurface); return; }
-        float videoRatio = (float) videoW / Math.max(1, videoH);
-        float screenRatio = (float) sw / sh;
         int w = sw, h = sh;
-        if (aspectMode == 0) { // fit
-            if (videoRatio > screenRatio) h = Math.round(sw / videoRatio);
-            else w = Math.round(sh * videoRatio);
-        } else if (aspectMode == 1) { // crop / fill
-            if (videoRatio > screenRatio) w = Math.round(sh * videoRatio);
-            else h = Math.round(sw / videoRatio);
-        } // 2 = stretch full screen
-        // Pinch zoom scales the surface around the screen center:
-        // 1.0 = aspect-mode size (fit/fill/stretch), 0.5x shrink with
-        // black bars around it, up to 2.5x crop-zoom.
-        w = Math.round(w * zoomScale);
-        h = Math.round(h * zoomScale);
+        if (RustCore.isLoaded()) {
+            try {
+                int[] wh = RustCore.aspectSize(sw, sh, videoW, videoH, aspectMode, zoomScale);
+                w = wh[0]; h = wh[1];
+            } catch (Throwable ignored) {}
+        }
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
         lp.gravity = Gravity.CENTER;
         surface.setLayoutParams(lp);
@@ -1575,7 +1570,7 @@ public class PlayerActivity extends Activity implements PlaybackHolder.Controlle
                 // app-switch must not compete with the audio sink.
                 if (activityResumed) {
                     if (!seeking && dur > 0) {
-                        seekBar.setProgress((int) (pos * 1000 / dur));
+                        seekBar.setProgress(RustCore.isLoaded() ? RustCore.progressPermille(pos, dur) : (int) (pos * 1000 / dur));
                         curTime.setText(RustCore.formatTimeSafe(pos));
                         durTime.setText(RustCore.formatTimeSafe(dur));
                     }
@@ -1770,7 +1765,7 @@ public class PlayerActivity extends Activity implements PlaybackHolder.Controlle
                 if (pinchActive) {
                     if (e.getPointerCount() >= 2) {
                         float ratio = pinchDist(e) / pinchStartDist;
-                        zoomScale = clampF(pinchStartScale * ratio, 0.5f, 2.5f);
+                        zoomScale = RustCore.isLoaded() ? RustCore.clampZoom(pinchStartScale * ratio) : clampF(pinchStartScale * ratio, 0.5f, 2.5f);
                         layoutSurface();
                         centerIndicator.setText(Math.round(zoomScale * 100) + "%");
                         centerIndicator.setGravity(Gravity.CENTER);
@@ -1795,8 +1790,9 @@ public class PlayerActivity extends Activity implements PlaybackHolder.Controlle
                 }
                 if (dragMode == 2 && player != null && player.getDuration() > 0) {
                     // horizontal swipe: left->right forward, right->left back, fast
-                    long delta = (long) (dx / Math.max(1, w) * 120000); // full width = 2 minutes
-                    long target = clamp(seekStartPos + delta, 0, player.getDuration());
+                    long target = RustCore.isLoaded() ? RustCore.seekTarget(seekStartPos, dx, w, player.getDuration())
+                            : clamp(seekStartPos + (long) (dx / Math.max(1, w) * 120000), 0, player.getDuration());
+                    long delta = target - seekStartPos;
                     centerIndicator.setText((delta >= 0 ? "⏩ +" : "⏪ ") + RustCore.formatTimeSafe(Math.abs(delta))
                             + "\n" + RustCore.formatTimeSafe(target) + " / " + RustCore.formatTimeSafe(player.getDuration()));
                     centerIndicator.setGravity(Gravity.CENTER);
@@ -1804,11 +1800,11 @@ public class PlayerActivity extends Activity implements PlaybackHolder.Controlle
                 } else if (dragMode == 3) {
                     AudioManager am2 = (AudioManager) getSystemService(AUDIO_SERVICE);
                     int max = am2.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-                    float frac = clampF(startVolume / Math.max(1, max) + (-dy) / (h * 0.6f), 0, 1);
+                    float frac = RustCore.isLoaded() ? RustCore.levelFromDrag(startVolume / (float) Math.max(1, max), dy, h * 0.6f) : clampF(startVolume / Math.max(1, max) + (-dy) / (h * 0.6f), 0, 1);
                     am2.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(frac * max), 0);
                     showSideIndicator(true, frac);
                 } else if (dragMode == 4) {
-                    float frac = clampF(startBrightness + (-dy) / (h * 0.6f), 0.01f, 1f);
+                    float frac = clampF(RustCore.isLoaded() ? RustCore.levelFromDrag(startBrightness, dy, h * 0.6f) : startBrightness + (-dy) / (h * 0.6f), 0.01f, 1f);
                     WindowManager.LayoutParams lp = getWindow().getAttributes();
                     lp.screenBrightness = frac;
                     getWindow().setAttributes(lp);
@@ -1851,8 +1847,7 @@ public class PlayerActivity extends Activity implements PlaybackHolder.Controlle
                 }
                 if (dragMode == 2 && player != null && player.getDuration() > 0) {
                     float dx = e.getX() - downX;
-                    long delta = (long) (dx / Math.max(1, w) * 120000);
-                    player.seekTo(clamp(seekStartPos + delta, 0, player.getDuration()));
+                    player.seekTo(RustCore.isLoaded() ? RustCore.seekTarget(seekStartPos, dx, w, player.getDuration()) : clamp(seekStartPos + (long) (dx / Math.max(1, w) * 120000), 0, player.getDuration()));
                     dragMode = 0;
                     return true;
                 }
@@ -2182,7 +2177,7 @@ public class PlayerActivity extends Activity implements PlaybackHolder.Controlle
         ok.setOnClickListener(v -> {
             try {
                 float s = Float.parseFloat(input.getText().toString().replace(',', '.'));
-                speed = clampF(s, 0.25f, 4.0f);
+                speed = RustCore.isLoaded() ? RustCore.clampSpeed(s) : clampF(s, 0.25f, 4.0f);
             } catch (Throwable ignored) {}
             closePanel();
             showSpeedPanel();

@@ -1,0 +1,9 @@
+build/
+.gradle/
+app/build/
+rust/target/
+*.apk
+*.aab
+local.properties
+app/src/main/jniLibs/
+tools/

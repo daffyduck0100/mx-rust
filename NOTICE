@@ -1,0 +1,10 @@
+MX Rust
+Copyright (C) 2026 miesamp1234
+
+This program is free software under GPL-3.0 (see LICENSE).
+Bundled components:
+- AndroidX Media3 (Apache-2.0), https://github.com/androidx/media
+- NextLib media3ext FFmpeg decoders (GPL-3.0), https://github.com/anilbeesetti/nextlib
+- FFmpeg (LGPL/GPL), https://ffmpeg.org
+Rust core (libmxcore) is part of this project.
+Not affiliated with MX Player.

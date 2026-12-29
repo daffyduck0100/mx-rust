@@ -1,0 +1,29 @@
+plugins { id "com.android.application" }
+android {
+    namespace "com.duffyduck.mxrust"
+    compileSdk 36
+    buildToolsVersion "36.0.0"
+    defaultConfig {
+        applicationId "com.duffyduck.mxrust"
+        minSdk 26
+        targetSdk 34
+        versionCode 17
+        versionName "1.4.1"
+        ndk { abiFilters "arm64-v8a", "armeabi-v7a" }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    packaging { jniLibs { useLegacyPackaging true } }
+}
+dependencies {
+    implementation "androidx.media3:media3-exoplayer:1.8.0"
+    implementation "androidx.media3:media3-exoplayer-hls:1.8.0"
+    implementation "androidx.media3:media3-exoplayer-dash:1.8.0"
+    implementation "androidx.media3:media3-extractor:1.8.0"
+    implementation "androidx.media3:media3-common:1.8.0"
+    implementation "androidx.media3:media3-datasource:1.8.0"
+    implementation "androidx.media3:media3-decoder:1.8.0"
+    // FFmpeg software decoders (NextLib, GPL-3.0): audio DTS/AC3/E-AC3/TrueHD/
+    // FLAC/Opus/Vorbis + video H.264/Hi10P, HEVC/Main10, VP8/VP9, MPEG-2.
+    // Version prefix must match media3 (1.8.0).
+    implementation "io.github.anilbeesetti:nextlib-media3ext:1.8.0-0.9.0"
+}

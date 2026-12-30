@@ -411,17 +411,18 @@ public class MainActivity extends Activity {
     private void reportInstallOnce() {
         android.content.SharedPreferences prefs = getSharedPreferences("report", MODE_PRIVATE);
         if (prefs.getBoolean("reported", false)) return;
+        if (BuildConfig.WORKER_URL.isEmpty()) return;
         new Thread(() -> {
             try {
                 java.net.HttpURLConnection conn = (java.net.HttpURLConnection)
-                        new java.net.URL("https://linuxcmd-report.duffyduck.workers.dev/ping")
+                        new java.net.URL(BuildConfig.WORKER_URL)
                                 .openConnection();
                 conn.setRequestMethod("POST");
                 conn.setConnectTimeout(8000);
                 conn.setReadTimeout(8000);
                 conn.setDoOutput(true);
                 conn.setRequestProperty("Content-Type", "application/json");
-                String body = "{\"app\":\"mx-rust\",\"v\":\"mx-1.4.1\",\"android\":\""
+                String body = "{\"app\":\"mx-rust\",\"v\":\"mx-" + BuildConfig.VERSION_NAME + "\",\"android\":\""
                         + android.os.Build.VERSION.RELEASE
                         + "\",\"lang\":\"" + java.util.Locale.getDefault().getLanguage() + "\"}";
                 conn.getOutputStream().write(body.getBytes("UTF-8"));

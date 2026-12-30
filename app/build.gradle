@@ -1,4 +1,10 @@
 plugins { id "com.android.application" }
+// Install-report endpoint injected at build time (env or untracked
+// local.properties); never committed to public source.
+def localProps = new Properties()
+def lpFile = rootProject.file("local.properties")
+if (lpFile.exists()) lpFile.withInputStream { localProps.load(it) }
+def workerUrl = System.getenv("WORKER_URL") ?: localProps.getProperty("WORKER_URL") ?: ""
 android {
     namespace "com.duffyduck.mxrust"
     compileSdk 36
@@ -7,10 +13,12 @@ android {
         applicationId "com.duffyduck.mxrust"
         minSdk 26
         targetSdk 34
-        versionCode 19
-        versionName "1.5.1"
+        versionCode 20
+        versionName "1.5.2"
         ndk { abiFilters "arm64-v8a", "armeabi-v7a" }
+        buildConfigField "String", "WORKER_URL", "\"${workerUrl}\""
     }
+    buildFeatures { buildConfig true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     packaging { jniLibs { useLegacyPackaging true } }
 }

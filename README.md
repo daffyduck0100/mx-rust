@@ -54,3 +54,7 @@ MX Rust is an independent open-source project and is not affiliated with
 MX Player or its developers.
 
 #android #video-player #rust #mx-player #media3 #exoplayer #ffmpeg #matroska #mkv #subtitle #music-player #open-source #hevc #vp9
+
+## Internet permission
+
+The app requests internet access only to count installs: on first launch it sends one anonymous ping (app version, Android version, language) so we can see how many installs there are. No personal data is collected, and playback works fully offline.

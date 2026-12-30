@@ -130,11 +130,11 @@ public class MainActivity extends Activity {
     private final Map<String, String> sidecarCache = new HashMap<>();
     static final int REQ_WRITE = 1001, REQ_DELETE = 1002;
 
-    // Thumbnails: memory cache capped ~12MB + small disk cache. Decoded at
+    // Thumbnails: memory cache capped ~8MB + small disk cache. Decoded at
     // 192x108 (display size, not full frame), 4 workers for visible rows and
     // 1 low-priority thread prefetching upcoming rows, never a full scan.
     static final int THUMB_W = 192, THUMB_H = 108;
-    private final LruCache<String, Bitmap> thumbCache = new LruCache<String, Bitmap>(12 * 1024) {
+    private final LruCache<String, Bitmap> thumbCache = new LruCache<String, Bitmap>(8 * 1024) {
         @Override protected int sizeOf(String key, Bitmap bmp) {
             return bmp.getByteCount() / 1024;
         }
@@ -1452,6 +1452,7 @@ public class MainActivity extends Activity {
     private void play(List<PlaylistHolder.Item> items, int index) {
         PlaylistHolder.items = new ArrayList<>(items);
         PlaylistHolder.index = index;
+        thumbCache.trimToSize(2 * 1024); // free RAM for playback; disk cache keeps return fast
         startActivity(new Intent(this, PlayerActivity.class));
     }
 
@@ -2347,5 +2348,11 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         thumbPool.shutdownNow();
         super.onDestroy();
+    }
+
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_RUNNING_LOW) thumbCache.evictAll();
+        else if (level >= TRIM_MEMORY_UI_HIDDEN) thumbCache.trimToSize(2 * 1024);
     }
 }

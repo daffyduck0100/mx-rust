@@ -909,10 +909,15 @@ public class PlayerActivity extends Activity implements PlaybackHolder.Controlle
         // background throttling must not starve the audio sink into a
         // short underrun pause. Video keeps the small fast-start buffer.
         boolean music = current != null && current.audio;
+        // RAM-tuned but speed-first: local files re-read fast, so a
+        // 12s video window keeps seek/start instant while capping the
+        // sample buffer at 8MB (was 12MB/20s). Music keeps a deeper
+        // window against background throttling, capped at 8MB too.
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                .setBufferDurationsMs(music ? 30000 : 5000, music ? 60000 : 20000,
-                        1000, music ? 3000 : 2000)
-                .setTargetBufferBytes((music ? 16 : 12) * 1024 * 1024)
+                .setBufferDurationsMs(music ? 20000 : 3000, music ? 40000 : 12000,
+                        700, music ? 2000 : 1200)
+                .setTargetBufferBytes(8 * 1024 * 1024)
+                .setBackBuffer(0, false)
                 .setPrioritizeTimeOverSizeThresholds(true)
                 .build();
         ExoPlayer p = new ExoPlayer.Builder(this)
